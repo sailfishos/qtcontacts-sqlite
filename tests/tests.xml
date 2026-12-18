@@ -34,6 +34,9 @@
            <case manual="false" name="memorytable">
                <step>DEVICEUSER=$(getent passwd $(grep "^UID_MIN" /etc/login.defs |  tr -s " " | cut -d " " -f2) | sed 's/:.*//') bash -c '/usr/sbin/run-blts-root /bin/su -g privileged -c "/opt/tests/qtcontacts-sqlite-qt5/tst_memorytable" $DEVICEUSER'</step>
            </case>
+           <case manual="false" name="semaphore">
+               <step>/opt/tests/qtcontacts-sqlite-qt5/tst_semaphore</step>
+           </case>
            <case manual="false" name="phonenumber">
                <step>DEVICEUSER=$(getent passwd $(grep "^UID_MIN" /etc/login.defs |  tr -s " " | cut -d " " -f2) | sed 's/:.*//') bash -c '/usr/sbin/run-blts-root /bin/su -g privileged -c "/opt/tests/qtcontacts-sqlite-qt5/tst_phonenumber" $DEVICEUSER'</step>
            </case>
