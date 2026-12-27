@@ -2677,6 +2677,10 @@ static bool prepareDatabase(QSqlDatabase &database, ContactsDatabase *cdb, const
     if (!beginTransaction(database))
         return false;
 
+    if (!database.tables().isEmpty()) {
+        return commitTransaction(database);
+    }
+
     bool success = executeCreationStatements(database);
     if (success) {
         success = executeBuiltInCollectionsStatements(database, aggregating);
@@ -3343,7 +3347,7 @@ ContactsDatabase::ProcessMutex *ContactsDatabase::processMutex() const
 {
     if (!m_processMutex) {
         Q_ASSERT(m_database.isOpen());
-        m_processMutex.reset(new ProcessMutex(m_database.databaseName()));
+        m_processMutex.reset(new ProcessMutex(QFileInfo(m_database.databaseName()).absolutePath()));
     }
     return m_processMutex.data();
 }
@@ -3437,9 +3441,21 @@ bool ContactsDatabase::open(const QString &connectionName, bool nonprivileged, b
     }
 
     const QString databaseFile = databaseDir.absoluteFilePath(QStringLiteral(QTCONTACTS_SQLITE_DATABASE_NAME));
+
+    if (!m_processMutex) {
+        m_processMutex.reset(new ProcessMutex(databaseDir.absolutePath()));
+    }
+    ProcessMutex *mutex = m_processMutex.data();
+
+    if (!mutex->lock()) {
+        QTCONTACTS_SQLITE_WARNING(QString::fromLatin1("Failed to lock mutex for contacts folder: %1").arg(databaseDir.absolutePath()));
+        return false;
+    }
+
     const bool databasePreexisting = QFile::exists(databaseFile);
     if (!databasePreexisting && secondaryConnection) {
         // The database must already be created/checked/opened by a primary connection
+        mutex->unlock();
         return false;
     }
 
@@ -3449,6 +3465,7 @@ bool ContactsDatabase::open(const QString &connectionName, bool nonprivileged, b
     if (!m_database.open()) {
         QTCONTACTS_SQLITE_WARNING(QString::fromLatin1("Failed to open contacts database: %1")
                 .arg(m_database.lastError().text()));
+        mutex->unlock();
         return false;
     }
 
@@ -3458,14 +3475,15 @@ bool ContactsDatabase::open(const QString &connectionName, bool nonprivileged, b
 
         m_database.close();
         QFile::remove(databaseFile);
+        mutex->unlock();
         return false;
     } else if (databasePreexisting && !configureDatabase(m_database, m_localeName)) {
         m_database.close();
+        mutex->unlock();
         return false;
     }
 
-    // Get the process mutex for this database
-    ProcessMutex *mutex(processMutex());
+    mutex->unlock();
 
     // Only the first connection in the first process to concurrently open the DB is the owner
     const bool databaseOwner(!secondaryConnection && mutex->isInitialProcess());
