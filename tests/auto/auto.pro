@@ -6,6 +6,7 @@ SUBDIRS = \
     qcontactmanagerfiltering \
     phonenumber \
     memorytable \
+    semaphore \
     database \
     displaylabelgroups \
     detailfetchrequest \

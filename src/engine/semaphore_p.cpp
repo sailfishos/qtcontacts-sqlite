@@ -114,8 +114,8 @@ bool semaphoreIncrement(int id, size_t index, bool wait, size_t ms, int value)
     }
 
     struct timespec timeout;
-    timeout.tv_sec = 0;
-    timeout.tv_nsec = ms * 1000;
+    timeout.tv_sec = ms / 1000;
+    timeout.tv_nsec = (ms % 1000) * 1000000L;
 
     do {
         int rv = ::semtimedop(id, &op, 1, (wait && ms > 0 ? &timeout : 0));
